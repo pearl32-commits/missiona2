@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>미션A: 하늘다람쥐 추적 시스템</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; background: #eef5ef; text-align: center; margin: 0; padding: 20px; }
+        .container { max-width: 750px; margin: 0 auto; background: white; padding: 25px; border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); border: 2px solid #1b5e20; }
+        h2 { color: #1b5e20; margin-top: 0; font-size: 24px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .mission-box { background: #f1f8f3; padding: 15px; border-radius: 10px; font-size: 14px; text-align: left; line-height: 1.6; color: #2e4a34; margin-bottom: 20px; border-left: 5px solid #2e6f40; }
+        
+        /* 숲속 가상 추적 화면 */
+        #radar-screen { 
+            width: 100%; 
+            height: 420px; 
+            background: linear-gradient(to bottom, #113311, #2a5c2a, #193d19); /* 숲 속 깊은 음영 표현 */
+            border-radius: 12px; 
+            position: relative; 
+            overflow: hidden; 
+            margin-bottom: 20px; 
+            border: 4px solid #2e4a34; 
+        }
+        
+        /* CSS로 구현한 숲 실루엣 배경 레이어 */
+        .forest-background {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 50% 20%, rgba(255,255,220,0.15) 0%, transparent 50%), /* 나뭇잎 사이 햇살 효과 */
+                linear-gradient(to top, rgba(15,40,15,0.8) 0%, transparent 70%);
+            z-index: 1;
+        }
+        
+        /* 가상 격자망 레이어 */
+        #radar-grid { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            background: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px); 
+            background-size: 25px 25px; 
+            z-index: 2;
+        }
+        
+        /* 하늘다람쥐 */
+        #squirrel { position: absolute; font-size: 38px; width: 50px; height: 50px; line-height: 50px; text-align: center; cursor: pointer; transition: left 0.8s ease, top 0.8s ease; left: 50%; top: 35%; z-index: 10; }
+        
+        /* 관측자 (눈/사람 디자인 강화) */
+        .observer { position: absolute; bottom: 20px; font-size: 36px; text-align: center; width: 80px; z-index: 10; filter: drop-shadow(0px 4px 4px rgba(0,0,0,0.3)); }
+        .observer span { display: block; font-size: 12px; font-weight: bold; color: #fff; background: rgba(18, 54, 22, 0.85); padding: 3px 6px; border-radius: 20px; margin-top: 5px; border: 1px solid #66bb6a; }
+        #observerA { left: 12%; }
+        #observerB { right: 12%; }
+
+        /* 화면 위에 나타나는 데이터 텍스트 */
+        .onscreen-data { position: absolute; color: #fffde7; font-weight: bold; font-size: 15px; text-shadow: 2px 2px 4px #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; z-index: 8; background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 5px; }
+
+        /* 연결선 캔버스 */
+        #triCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 5; }
+        
+        /* 버튼 스타일 */
+        button { background: #2e6f40; color: white; border: none; padding: 14px 35px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: 0.2s; z-index: 10; position: relative; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        button:hover { background: #1b5e20; transform: translateY(-1px); }
+        button:active { transform: translateY(1px); }
+
+        /* 하단 수치 안내 판넬 */
+        .data-panel { display: none; margin-top: 25px; padding: 20px; background: #fffde7; border: 2px dashed #fbc02d; border-radius: 10px; text-align: left; box-shadow: inset 0 2px 5px rgba(0,0,0,0.02); }
+        .data-panel h3 { margin-top: 0; color: #f57f17; font-size: 18px; display: flex; align-items: center; gap: 5px; }
+        .data-item { font-size: 16px; margin: 10px 0; font-weight: bold; color: #3e2723; }
+        .highlight { color: #d32f2f; font-size: 19px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📡 생태 조사 미션 A: 하늘다람쥐 무선 추적 시스템</h2>
+    <div class="mission-box">
+        <strong>[미션 가이드]</strong> 숲의 생태계를 파괴하지 않도록 직접 들어가지 않고 거리를 측정합니다. 화면 안에서 무작위로 움직이는 하늘다람쥐를 조준하여 <strong>[📸 촬영 및 측정하기]</strong> 버튼을 누르세요. 레이저 망이 형성되면 제공되는 관측 데이터를 활동지에 기록하고, 교과서 뒷면의 <strong>삼각함수표</strong>를 이용하여 두 관측자로부터 다람쥐까지의 거리를 각각 계산하세요.
+    </div>
+
+    <div id="radar-screen">
+        <div class="forest-background"></div>
+        <div id="radar-grid"></div>
+        <canvas id="triCanvas"></canvas>
+        
+        <div id="squirrel">🐿️</div>
+        
+        <div class="observer" id="observerA">👀<span>관측자 A</span></div>
+        <div class="observer" id="observerB">👀<span>관측자 B</span></div>
+
+        <div class="onscreen-data" id="onscreenDistC" style="display:none; bottom: 65px; left: 50%; transform: translateX(-50%); color: #fff; border: 1px dashed #fff;">실제 기준 거리: 100m</div>
+        <div class="onscreen-data" id="onscreenAngleA" style="display:none; bottom: 100px; left: 16%;"></div>
+        <div class="onscreen-data" id="onscreenAngleB" style="display:none; bottom: 100px; right: 16%;"></div>
+    </div>
+
+    <button id="captureBtn" onclick="captureSquirrel()">📸 촬영 및 측정하기</button>
+    <button id="resetBtn" onclick="resetMission()" style="background:#424242; display:none;">🔄 서식지 다시 탐색</button>
+
+    <div class="data-panel" id="dataPanel">
+        <h3>🎯 레이저 센서 측정 데이터 산출</h3>
+        <p>확보된 측정값을 모둠별 활동지에 기록한 뒤, <strong>사인법칙</strong>을 적용하여 다람쥐의 안전 거리를 구하세요.</p>
+        <hr style="border: 0; border-top: 1px solid #fbc02d;">
+        <div class="data-item">■ 두 관측자 A와 B 사이의 실제 거리 : <span style="color:#1b5e20; font-size:18px;">100 m</span></div>
+        <div class="data-item">■ 관측자 A가 다람쥐를 조준한 방위각 (<span class="highlight">∠A</span>) : <span id="panelAngleA" class="highlight">--</span>°</div>
+        <div class="data-item">■ 관측자 B가 다람쥐를 조준한 방위각 (<span class="highlight">∠B</span>) : <span id="panelAngleB" class="highlight">--</span>°</div>
+        <hr style="border: 0; border-top: 1px solid #fbc02d;">
+        <p style="font-size: 13px; color:#5d4037; font-weight: bold;">💡 다음 단계: 삼각형 세 내각의 총합(180°) 원리로 ∠C를 계산한 후, 삼각함수표에서 해당하는 사인값을 찾아 대입하세요!</p>
+    </div>
+</div>
+
+<script>
+    const squirrel = document.getElementById('squirrel');
+    const triCanvas = document.getElementById('triCanvas');
+    const ctx = triCanvas.getContext('2d');
+    const captureBtn = document.getElementById('captureBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const dataPanel = document.getElementById('dataPanel');
+    
+    const obsA = document.getElementById('observerA');
+    const obsB = document.getElementById('observerB');
+
+    const onDistC = document.getElementById('onscreenDistC');
+    const onAngA = document.getElementById('onscreenAngleA');
+    const onAngB = document.getElementById('onscreenAngleB');
+    
+    let moveInterval;
+    let isCaptured = false;
+
+    function resizeCanvas() {
+        triCanvas.width = triCanvas.parentElement.offsetWidth;
+        triCanvas.height = triCanvas.parentElement.offsetHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function moveSquirrel() {
+        if (isCaptured) return;
+        // 깊은 숲 레이어 안에서만 다람쥐가 출몰하도록 범위 제어
+        const x = Math.floor(Math.random() * 80) + 10; 
+        const y = Math.floor(Math.random() * 45) + 15; 
+        squirrel.style.left = x + '%';
+        squirrel.style.top = y + '%';
+    }
+
+    moveInterval = setInterval(moveSquirrel, 850);
+
+    function captureSquirrel() {
+        isCaptured = true;
+        clearInterval(moveInterval); 
+        squirrel.innerHTML = "🎯"; // 다람쥐 조준선 고정
+        
+        // 고등학교 2학년 삼각함수표에 명확히 명시된 다채로운 각도 위주로 램덤 추출 (35~70도)
+        const randomA = Math.floor(Math.random() * 36) + 35; 
+        const randomB = Math.floor(Math.random() * 36) + 35; 
+        
+        document.getElementById('panelAngleA').innerText = randomA;
+        document.getElementById('panelAngleB').innerText = randomB;
+        
+        onAngA.innerText = "∠A = " + randomA + "°";
+        onAngB.innerText = "∠B = " + randomB + "°";
+        onDistC.style.display = 'block';
+        onAngA.style.display = 'block';
+        onAngB.style.display = 'block';
+
+        drawTriangleLines();
+
+        captureBtn.style.display = 'none';
+        resetBtn.style.display = 'inline-block';
+        dataPanel.style.display = 'block';
+    }
+
+    function drawTriangleLines() {
+        resizeCanvas();
+
+        const sqRect = squirrel.getBoundingClientRect();
+        const obsARect = obsA.getBoundingClientRect();
+        const obsBRect = obsB.getBoundingClientRect();
+        const containerRect = triCanvas.parentElement.getBoundingClientRect();
+
+        const sqX = sqRect.left - containerRect.left + sqRect.width / 2;
+        const sqY = sqRect.top - containerRect.top + sqRect.height / 2;
+        const obsAX = obsARect.left - containerRect.left + obsARect.width / 2;
+        const obsAY = obsARect.top - containerRect.top + obsARect.height / 2;
+        const obsBX = obsBRect.left - containerRect.left + obsBRect.width / 2;
+        const obsBY = obsBRect.top - containerRect.top + obsBRect.height / 2;
+
+        ctx.clearRect(0, 0, triCanvas.width, triCanvas.height);
+
+        // 레이저 광선 효과 연출 (밝은 노란색 점선)
+        ctx.strokeStyle = '#fff59d';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 6]);
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = "#fff59d"; // 야간 레이저 네온 효과 추가
+
+        // 시선 연결선 추적
+        ctx.beginPath(); ctx.moveTo(obsAX, obsAY); ctx.lineTo(sqX, sqY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(obsBX, obsBY); ctx.lineTo(sqX, sqY); ctx.stroke();
+
+        // 베이스 캠프 기준선 (초록색 실선)
+        ctx.setLineDash([]);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#a5d6a7';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(obsAX, obsAY); ctx.lineTo(obsBX, obsBY); ctx.stroke();
+    }
+
+    function resetMission() {
+        isCaptured = false;
+        squirrel.innerHTML = "🐿️";
+        ctx.clearRect(0, 0, triCanvas.width, triCanvas.height); 
+        
+        onDistC.style.display = 'none';
+        onAngA.style.display = 'none';
+        onAngB.style.display = 'none';
+        
+        dataPanel.style.display = 'none';
+        resetBtn.style.display = 'none';
+        captureBtn.style.display = 'inline-block';
+        moveInterval = setInterval(moveSquirrel, 850);
+        moveSquirrel();
+    }
+</script>
+
+</body>
+</html>
